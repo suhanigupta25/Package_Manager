@@ -16,3 +16,10 @@ safepkg
 # OS files
 .DS_Store
 Thumbs.db
+
+# Downloaded and extracted packages
+node_modules/
+*.tgz
+
+# Temporary extraction tests
+test_extracted/
