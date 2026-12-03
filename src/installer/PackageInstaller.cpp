@@ -2,12 +2,16 @@
 #include <string>
 #include <iostream>
 #include <cctype>
-
+#include <fstream>
+#include <filesystem>
 #include "PackageInstaller.h"
 #include "HttpClient.h"
 #include <nlohmann/json.hpp>
+#include <ArchiveExtractor.h>
+#include <TempFile.h>
 
 using json = nlohmann::json;
+namespace fs=std::filesystem;
 
 HttpClient client;
 
@@ -31,31 +35,8 @@ bool PackageInstaller::isValidPackageName(
     return true;
 }
 
-// 2. Display metadata
-void PackageInstaller::displayPackageMetadata(
-    const json& versionData
-) {
-    if (!versionData.contains("dist") ||
-        !versionData["dist"].is_object() ||
-        !versionData["dist"].contains("tarball") ||
-        !versionData["dist"]["tarball"].is_string()) {
-        std::cerr << "Error: Tarball information missing.\n";
-        return;
-    }
-
-    std::cout << "Tarball URL: "
-              << versionData["dist"]["tarball"] << '\n';
-
-    if (versionData.contains("license")) {
-        std::cout << "License: "
-                  << versionData["license"] << '\n';
-    } else {
-        std::cout << "License: Not specified\n";
-    }
-}
-
 // 3. Install a specific version
-void PackageInstaller::installVersion(
+bool PackageInstaller::installVersion(
     const std::string& packageName,
     const std::string& packageVersion
 ) {
@@ -67,7 +48,7 @@ void PackageInstaller::installVersion(
 
     if (response.empty()) {
         std::cerr << "Error: Empty response from registry.\n";
-        return;
+        return false;
     }
 
     try {
@@ -76,16 +57,17 @@ void PackageInstaller::installVersion(
         if (!data.contains("dist") ||
             !data["dist"].is_object()) {
             std::cerr << "Error: Invalid package metadata.\n";
-            return;
+            return false;
         }
 
         std::cout << "Package: " << packageName << '\n';
         std::cout << "Version: " << packageVersion << '\n';
 
-        displayPackageMetadata(data);
+        return installFromMetadata(packageName, packageVersion, data);
 
     } catch (const json::exception& e) {
         std::cerr << "JSON Error: " << e.what() << '\n';
+        return false;
     }
 }
 
@@ -93,6 +75,7 @@ void PackageInstaller::installVersion(
 bool PackageInstaller::installPackage(
     const std::string& input
 ) {
+    try{
     std::string packageName;
     std::string packageVersion;
 
@@ -110,8 +93,7 @@ bool PackageInstaller::installPackage(
     }
 
     if (!packageVersion.empty()) {
-        installVersion(packageName, packageVersion);
-        return true;
+        return installVersion(packageName, packageVersion);
     }
 
     std::string url =
@@ -123,9 +105,7 @@ bool PackageInstaller::installPackage(
         std::cerr << "Error: Empty response from registry.\n";
         return false;
     }
-
-    try {
-        json data = json::parse(response);
+    json data = json::parse(response);
 
         if (!data.contains("dist-tags") ||
             !data["dist-tags"].is_object() ||
@@ -150,12 +130,52 @@ bool PackageInstaller::installPackage(
         std::cout << "Package: " << packageName << '\n';
         std::cout << "Latest version: " << latestVersion << '\n';
 
-        displayPackageMetadata(versionData);
+        return installFromMetadata(packageName, latestVersion, versionData);
 
     } catch (const json::exception& e) {
         std::cerr << "JSON Error: " << e.what() << '\n';
         return false;
     }
+    catch (const std::exception& e) {
+    std::cerr << "Installation error: " << e.what() << '\n';
+    return false;
+    }
+
+
+}
+
+bool PackageInstaller::installFromMetadata(
+    const std::string& packageName,
+    const std::string& packageVersion,
+    const nlohmann::json& versionData
+) {
+    fs::path destination = fs::path("node_modules") / packageName;
+    
+    
+    if (!versionData.contains("dist") ||
+        !versionData["dist"].is_object() ||
+        !versionData["dist"].contains("tarball") ||
+        !versionData["dist"]["tarball"].is_string()) {
+        std::cerr << "Error: Tarball information missing.\n";
+        return false;
+    }
+    std::filesystem::create_directories(destination);
+    std::string tarballUrl = versionData["dist"]["tarball"];
+
+    std::cout << "Downloading tarball from: " << tarballUrl << '\n';
+
+    std::string outputPath = packageName + "-" + packageVersion + ".tgz";
+    TemporaryFile tempArchive(outputPath);
+    client.downloadFile(tarballUrl, outputPath);
+
+    ArchiveExtractor extractor;
+
+    if (!extractor.extract(outputPath, destination.string())) {
+        std::cerr << "Error: Extraction failed.\n";
+        return false;
+    }
+    
+    std::cout << "Downloaded tarball to: " << outputPath << '\n';
 
     return true;
 }

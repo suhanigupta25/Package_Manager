@@ -9,7 +9,7 @@
 #include "HttpClient.h"
 
 namespace fs = std::filesystem;
-/*
+
 int main(int argc, char* argv[]) {
     ParsedCommand parsedCommand = CommandParser::parse(argc, argv);
 
@@ -79,22 +79,4 @@ int main(int argc, char* argv[]) {
         std::cerr << "Unknown command: " << command << '\n';
         return 1;
     }
-}
-*/
-#include "utils/ArchiveExtractor.h"
-
-int main() {
-    ArchiveExtractor extractor;
-
-    try {
-        extractor.extract("express.tgz", "test_extracted/express");
-
-        std::cout << "Extraction successful!" << std::endl;
-    }
-    catch (const std::exception& e) {
-        std::cerr << "Extraction failed: " << e.what() << std::endl;
-        return 1;
-    }
-
-    return 0;
 }
