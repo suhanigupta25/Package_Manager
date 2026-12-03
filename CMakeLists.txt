@@ -16,13 +16,28 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(cpr)
 
+# JSON library
+FetchContent_Declare(
+    json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.12.0
+)
+
+FetchContent_MakeAvailable(json)
+
+# Archive extraction library
+find_package(LibArchive REQUIRED)
+
+# Executable
 add_executable(safepkg
     src/main.cpp
     src/cli/CommandParser.cpp
     src/installer/PackageInstaller.cpp
     src/utils/HttpClient.cpp
+    src/utils/ArchiveExtractor.cpp
 )
 
+# Include directories
 target_include_directories(safepkg PRIVATE
     src
     src/cli
@@ -30,4 +45,9 @@ target_include_directories(safepkg PRIVATE
     src/utils
 )
 
-target_link_libraries(safepkg PRIVATE cpr::cpr)
+# Link dependencies
+target_link_libraries(safepkg PRIVATE
+    cpr::cpr
+    nlohmann_json::nlohmann_json
+    LibArchive::LibArchive
+)
