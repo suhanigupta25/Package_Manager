@@ -4,9 +4,10 @@
 #include <map>
 #include <filesystem>
 #include <nlohmann/json.hpp>
+#include <vector>
 
 class DependencyResolver {
-private:
+public:
     std::map<std::string, std::string> readDependencies(
         const std::filesystem::path& packageJsonPath
     );
@@ -14,4 +15,11 @@ private:
     const nlohmann::json& packageMetadata,
     const std::string& version
     );
+
+    std::vector<std::string> getAvailableVersions(
+    const nlohmann::json& packageMetadata);
+
+    std::string resolveDependencyVersion(
+        const std::vector<std::string>& availableVersions,
+        const std::string& requirement);
 };

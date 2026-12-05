@@ -13,7 +13,6 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/libcpr/cpr.git
     GIT_TAG 1.11.2
 )
-
 FetchContent_MakeAvailable(cpr)
 
 # JSON library
@@ -22,13 +21,12 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/nlohmann/json.git
     GIT_TAG v3.12.0
 )
-
 FetchContent_MakeAvailable(json)
 
 # Archive extraction library
 find_package(LibArchive REQUIRED)
 
-# Executable
+# Main program
 add_executable(safepkg
     src/main.cpp
     src/cli/CommandParser.cpp
@@ -38,8 +36,6 @@ add_executable(safepkg
     src/resolver/DependencyResolver.cpp
     src/resolver/VersionResolver.cpp
 )
-
-# Include directories
 target_include_directories(safepkg PRIVATE
     src
     src/cli
@@ -47,14 +43,13 @@ target_include_directories(safepkg PRIVATE
     src/utils
     src/resolver
 )
-
-# Link dependencies
 target_link_libraries(safepkg PRIVATE
     cpr::cpr
     nlohmann_json::nlohmann_json
     LibArchive::LibArchive
 )
 
+# Tests
 add_executable(resolver_test
     tests/resolver_test.cpp
     src/resolver/DependencyResolver.cpp

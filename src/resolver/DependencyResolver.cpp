@@ -1,4 +1,7 @@
+
 #include "DependencyResolver.h"
+#include "VersionResolver.h"
+
 #include <fstream>
 #include <stdexcept>
 #include <nlohmann/json.hpp>
@@ -69,6 +72,9 @@ DependencyResolver::readDependenciesFromMetadata(
     if (!versionData.contains("dependencies")) {
         return {};
     }
+    if (!versionData["dependencies"].is_object()) {
+    throw std::runtime_error("Invalid dependencies field");
+}
     std::map<std::string, std::string> dependencies;
 
         for (auto it = versionData["dependencies"].begin();
@@ -87,4 +93,24 @@ DependencyResolver::readDependenciesFromMetadata(
 
 
 
+}
+
+std::vector<std::string>
+DependencyResolver::getAvailableVersions(const json& packageMetadata) {
+    if (!packageMetadata.contains("versions") ||
+        !packageMetadata["versions"].is_object()) {
+        throw std::runtime_error("Invalid npm package metadata");
+    }
+    std::vector<std::string> available;
+    for (const auto& item : packageMetadata["versions"].items()) {
+        available.push_back(item.key());
+    }
+    return available;
+}
+
+std::string DependencyResolver::resolveDependencyVersion(
+    const std::vector<std::string>& availableVersions,
+    const std::string& requirement
+) {
+    return VersionResolver::resolveVersion(availableVersions, requirement);
 }
