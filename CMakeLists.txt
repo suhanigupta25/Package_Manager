@@ -54,3 +54,11 @@ target_link_libraries(safepkg PRIVATE
     nlohmann_json::nlohmann_json
     LibArchive::LibArchive
 )
+
+add_executable(resolver_test
+    tests/resolver_test.cpp
+    src/resolver/DependencyResolver.cpp
+    src/resolver/VersionResolver.cpp
+)
+target_include_directories(resolver_test PRIVATE src/resolver)
+target_link_libraries(resolver_test PRIVATE nlohmann_json::nlohmann_json)
