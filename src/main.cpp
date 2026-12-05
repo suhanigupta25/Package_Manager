@@ -1,4 +1,5 @@
 
+/*
 #include <iostream>
 #include <fstream>
 #include <filesystem>
@@ -79,4 +80,23 @@ int main(int argc, char* argv[]) {
         std::cerr << "Unknown command: " << command << '\n';
         return 1;
     }
+}
+*/
+
+#include "DependencyResolver.h"
+#include <iostream>
+
+int main() {
+    DependencyResolver resolver;
+
+    auto dependencies = resolver.readDependencies("safepkg.json");
+
+    for (const auto& dependency : dependencies) {
+        std::cout << dependency.first
+                  << " -> "
+                  << dependency.second
+                  << '\n';
+    }
+
+    return 0;
 }

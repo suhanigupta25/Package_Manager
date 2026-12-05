@@ -35,6 +35,8 @@ add_executable(safepkg
     src/installer/PackageInstaller.cpp
     src/utils/HttpClient.cpp
     src/utils/ArchiveExtractor.cpp
+    src/resolver/DependencyResolver.cpp
+    src/resolver/VersionResolver.cpp
 )
 
 # Include directories
@@ -43,6 +45,7 @@ target_include_directories(safepkg PRIVATE
     src/cli
     src/installer
     src/utils
+    src/resolver
 )
 
 # Link dependencies
