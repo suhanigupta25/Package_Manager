@@ -22,4 +22,12 @@ public:
     std::string resolveDependencyVersion(
         const std::vector<std::string>& availableVersions,
         const std::string& requirement);
+
+    using MetadataProvider =
+    std::function<nlohmann::json(const std::string&)>;
+
+    std::map<std::string, std::string> resolveDirectDependencies(
+        const std::map<std::string, std::string>& directDependencies,
+        const MetadataProvider& fetchMetadata);
+    
 };

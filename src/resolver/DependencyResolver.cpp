@@ -114,3 +114,30 @@ std::string DependencyResolver::resolveDependencyVersion(
 ) {
     return VersionResolver::resolveVersion(availableVersions, requirement);
 }
+
+std::map<std::string, std::string>
+DependencyResolver::resolveDirectDependencies(
+    const std::map<std::string, std::string>& directDependencies,
+    const MetadataProvider& fetchMetadata
+) {
+    std::map<std::string, std::string> chosen;
+
+    for (const auto& dependency : directDependencies) {
+        const std::string& name = dependency.first;
+        const std::string& requirement = dependency.second;
+
+        json metadata = fetchMetadata(name);
+
+        try {
+            chosen[name] = resolveDependencyVersion(
+                getAvailableVersions(metadata), requirement);
+        }
+        catch (const std::exception& e) {
+            throw std::runtime_error(
+                "Cannot resolve " + name + " \"" + requirement + "\": " +
+                e.what());
+        }
+    }
+
+    return chosen;
+}

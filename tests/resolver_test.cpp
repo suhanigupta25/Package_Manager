@@ -71,6 +71,26 @@ int main() {
         conflict = true;
     }
     check(conflict, "incompatible requirements");
+
+        auto fake = [](const std::string& name) {
+        if (name == "missing") throw std::runtime_error("HTTP error: 404");
+        return json::parse(R"({"versions": {
+            "1.0.0": {}, "1.5.0": {}, "2.0.0": {}, "2.1.0-beta.1": {}}})");
+    };
+    auto direct = resolver.resolveDirectDependencies(
+        {{"x", "^1.0.0"}, {"y", "~2.0.0"}}, fake);
+    check(direct["x"] == "1.5.0" && direct["y"] == "2.0.0",
+          "resolves direct dependencies");
+
+    bool noMatch = false;
+    try { resolver.resolveDirectDependencies({{"x", "^9.0.0"}}, fake); }
+    catch (const std::runtime_error&) { noMatch = true; }
+    check(noMatch, "direct dependency with no matching version");
+
+    bool badFetch = false;
+    try { resolver.resolveDirectDependencies({{"missing", "1.0.0"}}, fake); }
+    catch (const std::runtime_error&) { badFetch = true; }
+    check(badFetch, "direct dependency fetch failure");
     
     return failures == 0 ? 0 : 1;
 }
