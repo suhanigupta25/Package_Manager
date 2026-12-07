@@ -91,6 +91,36 @@ int main() {
     try { resolver.resolveDirectDependencies({{"missing", "1.0.0"}}, fake); }
     catch (const std::runtime_error&) { badFetch = true; }
     check(badFetch, "direct dependency fetch failure");
+
+
+        std::vector<std::string> lodash{"3.10.1", "4.0.0", "4.2.0", "4.17.21", "5.0.0"};
+
+    check(resolver.resolveWithRequirements("lodash", lodash,
+              {{"A", "lodash", "^4.0.0"}}) == "4.17.21",
+          "one requirement");
+    check(resolver.resolveWithRequirements("lodash", lodash,
+              {{"A", "lodash", "^4.0.0"}, {"B", "lodash", "<4.5.0"}}) == "4.2.0",
+          "two requirements narrow the choice");
+
+    auto messageFor = [&](std::vector<DependencyRequirement> reqs) {
+        try { resolver.resolveWithRequirements("lodash", lodash, reqs); }
+        catch (const std::runtime_error& e) { return std::string(e.what()); }
+        return std::string();
+    };
+
+    std::string conflictText = messageFor(
+        {{"A", "lodash", "^3.0.0"}, {"B", "lodash", "^4.0.0"}});
+    check(conflictText.find("conflict detected: lodash") != std::string::npos &&
+          conflictText.find("A: ^3.0.0") != std::string::npos &&
+          conflictText.find("B: ^4.0.0") != std::string::npos,
+          "conflict names both parents");
+
+    std::string badText = messageFor({{"A", "lodash", "^4.0.0"}, {"B", "lodash", "latest"}});
+    check(badText.find("Unsupported version range") != std::string::npos &&
+          badText.find("B") != std::string::npos,
+          "unreadable range names its parent");
+
+    check(!messageFor({}).empty(), "no requirements is an error");
     
     return failures == 0 ? 0 : 1;
 }

@@ -6,6 +6,12 @@
 #include <nlohmann/json.hpp>
 #include <vector>
 
+struct DependencyRequirement {
+    std::string parentPackage;
+    std::string packageName;
+    std::string versionRange;
+};
+
 class DependencyResolver {
 public:
     std::map<std::string, std::string> readDependencies(
@@ -29,5 +35,10 @@ public:
     std::map<std::string, std::string> resolveDirectDependencies(
         const std::map<std::string, std::string>& directDependencies,
         const MetadataProvider& fetchMetadata);
+
+    std::string resolveWithRequirements(
+    const std::string& packageName,
+    const std::vector<std::string>& availableVersions,
+    const std::vector<DependencyRequirement>& requirements);
     
 };

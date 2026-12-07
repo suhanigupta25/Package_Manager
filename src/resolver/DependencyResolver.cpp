@@ -141,3 +141,47 @@ DependencyResolver::resolveDirectDependencies(
 
     return chosen;
 }
+
+
+std::string DependencyResolver::resolveWithRequirements(
+    const std::string& packageName,
+    const std::vector<std::string>& availableVersions,
+    const std::vector<DependencyRequirement>& requirements
+) {
+    if (requirements.empty()) {
+        throw std::runtime_error("No requirements given for " + packageName);
+    }
+
+    std::vector<std::string> ranges;
+
+    for (const auto& requirement : requirements) {
+        try {
+            VersionResolver::satisfiesRequirement(
+                {0, 0, 0}, requirement.versionRange);
+        }
+        catch (const std::invalid_argument&) {
+            throw std::runtime_error(
+                "Unsupported version range \"" + requirement.versionRange +
+                "\" for " + packageName + " (required by " +
+                requirement.parentPackage + ")");
+        }
+        ranges.push_back(requirement.versionRange);
+    }
+
+    try {
+        return VersionResolver::resolveVersionForAllRequirements(
+            availableVersions, ranges);
+    }
+    catch (const std::runtime_error&) {
+        std::string message =
+            "Dependency conflict detected: " + packageName +
+            "\n\nRequired by:\n";
+        for (const auto& requirement : requirements) {
+            message += "  " + requirement.parentPackage + ": " +
+                       requirement.versionRange + "\n";
+        }
+        message += "\nNo common compatible version was found.\n"
+                   "Installation aborted.";
+        throw std::runtime_error(message);
+    }
+}
