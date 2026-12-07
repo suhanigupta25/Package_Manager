@@ -12,6 +12,14 @@ struct DependencyRequirement {
     std::string versionRange;
 };
 
+struct ResolverState {
+    std::map<std::string, nlohmann::json> metadata;
+    std::map<std::string, std::string> selected;
+};
+
+using RequirementMap =
+    std::map<std::string, std::vector<DependencyRequirement>>;
+
 class DependencyResolver {
 public:
     std::map<std::string, std::string> readDependencies(
@@ -41,4 +49,9 @@ public:
     const std::vector<std::string>& availableVersions,
     const std::vector<DependencyRequirement>& requirements);
     
+
+    RequirementMap collectRequirements(
+    const std::map<std::string, std::string>& directDependencies,
+    const MetadataProvider& fetchMetadata,
+    ResolverState& state);
 };

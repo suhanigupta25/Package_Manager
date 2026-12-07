@@ -122,5 +122,55 @@ int main() {
 
     check(!messageFor({}).empty(), "no requirements is an error");
     
+    // ---- collectRequirements, with a fake registry ----
+    std::map<std::string, std::map<std::string, std::map<std::string, std::string>>> reg;
+    auto fakeRegistry = [&reg](const std::string& name) {
+        if (reg.count(name) == 0) throw std::runtime_error("HTTP error: 404");
+        json data;
+        for (const auto& v : reg[name]) {
+            data["versions"][v.first]["dependencies"] = json(v.second);
+        }
+        return data;
+    };
+
+    reg = {{"a", {{"1.0.0", {{"b", "^1.0.0"}}}}},
+           {"b", {{"1.0.0", {{"c", "1.0.0"}}}, {"1.2.0", {{"c", "1.0.0"}}}}},
+           {"c", {{"1.0.0", {}}}}};
+    {
+        ResolverState state;
+        auto found = resolver.collectRequirements({{"a", "^1.0.0"}}, fakeRegistry, state);
+        check(found.size() == 3, "finds transitive packages");
+        check(state.selected["b"] == "1.2.0", "chooses highest matching version");
+        check(found["c"][0].parentPackage == "b@1.2.0", "records the parent");
+    }
+
+    reg = {{"a", {{"1.0.0", {{"c", "^1.0.0"}}}}},
+           {"b", {{"1.0.0", {{"c", "<1.5.0"}}}}},
+           {"c", {{"1.4.0", {}}, {"1.9.0", {}}}}};
+    {
+        ResolverState state;
+        auto found = resolver.collectRequirements(
+            {{"a", "1.0.0"}, {"b", "1.0.0"}}, fakeRegistry, state);
+        check(found["c"].size() == 2, "collects both requirements for a shared package");
+    }
+
+    reg = {{"a", {{"1.0.0", {{"b", "1.0.0"}}}}}, {"b", {{"1.0.0", {{"a", "1.0.0"}}}}}};
+    {
+        ResolverState state;
+        auto found = resolver.collectRequirements({{"a", "1.0.0"}}, fakeRegistry, state);
+        check(found.size() == 2, "cycle terminates");
+    }
+
+    reg = {{"a", {{"1.0.0", {{"nope", "1.0.0"}}}}}};
+    {
+        ResolverState state;
+        bool failed = false;
+        try { resolver.collectRequirements({{"a", "1.0.0"}}, fakeRegistry, state); }
+        catch (const std::runtime_error& e) {
+            failed = std::string(e.what()).find("required by a@1.0.0") != std::string::npos;
+        }
+        check(failed, "missing package names its parent");
+    }
+
     return failures == 0 ? 0 : 1;
 }

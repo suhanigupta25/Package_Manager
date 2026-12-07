@@ -5,6 +5,8 @@
 #include <fstream>
 #include <stdexcept>
 #include <nlohmann/json.hpp>
+#include <deque>
+#include <set>
 
 using json = nlohmann::json;
 
@@ -184,4 +186,63 @@ std::string DependencyResolver::resolveWithRequirements(
                    "Installation aborted.";
         throw std::runtime_error(message);
     }
+}
+
+
+RequirementMap DependencyResolver::collectRequirements(
+    const std::map<std::string, std::string>& directDependencies,
+    const MetadataProvider& fetchMetadata,
+    ResolverState& state
+) {
+    RequirementMap requirements;
+    std::set<std::string> expanded;
+    std::deque<DependencyRequirement> queue;
+
+    for (const auto& direct : directDependencies) {
+        queue.push_back({"your project", direct.first, direct.second});
+    }
+
+    while (!queue.empty()) {
+        DependencyRequirement request = queue.front();
+        queue.pop_front();
+
+        const std::string& name = request.packageName;
+
+        if (state.metadata.count(name) == 0) {
+            try {
+                state.metadata[name] = fetchMetadata(name);
+            }
+            catch (const std::exception& e) {
+                throw std::runtime_error(
+                    "Could not fetch " + name + " (required by " +
+                    request.parentPackage + "): " + e.what());
+            }
+        }
+
+        requirements[name].push_back(request);
+
+        if (!expanded.insert(name).second) {
+            continue;
+        }
+
+        if (state.selected.count(name) == 0) {
+            try {
+                state.selected[name] = resolveDependencyVersion(
+                    getAvailableVersions(state.metadata[name]),
+                    request.versionRange);
+            }
+            catch (const std::exception&) {
+                continue;
+            }
+        }
+
+        const std::string& version = state.selected[name];
+
+        for (const auto& child : readDependenciesFromMetadata(
+                 state.metadata[name], version)) {
+            queue.push_back({name + "@" + version, child.first, child.second});
+        }
+    }
+
+    return requirements;
 }
