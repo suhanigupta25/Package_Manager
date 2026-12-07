@@ -21,7 +21,7 @@ private:
 public:
     bool installPackage(const std::string& input);
 
-    void installResolvedPackages(
+    bool installResolvedPackages(
     const std::map<std::string, std::string>& packages
 );
     

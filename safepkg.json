@@ -1,7 +1,5 @@
 {
+  "dependencies": {},
   "name": "my-project",
-  "version": "1.0.0",
-  "dependencies": {
-        "is-number": "^7.0.0"
-    }
+  "version": "1.0.0"
 }

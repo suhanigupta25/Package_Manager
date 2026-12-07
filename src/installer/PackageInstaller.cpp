@@ -181,7 +181,7 @@ bool PackageInstaller::installFromMetadata(
 }
 
 
-void PackageInstaller::installResolvedPackages(
+bool PackageInstaller::installResolvedPackages(
     const std::map<std::string, std::string>& packages
 ) {
     for (const auto& package : packages) {
@@ -191,6 +191,10 @@ void PackageInstaller::installResolvedPackages(
         std::cout << "\nInstalling "
                   << name << "@" << version << '\n';
 
-        installVersion(name, version);
+        if (!installVersion(name, version)) {
+            return false;
+        }
     }
+    return true;
+
 }
