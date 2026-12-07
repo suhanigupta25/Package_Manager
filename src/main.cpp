@@ -8,6 +8,8 @@
 #include "cli/CommandParser.h"
 #include "installer/PackageInstaller.h"
 #include "HttpClient.h"
+#include "DependencyResolver.h"
+#include <nlohmann/json.hpp>
 
 namespace fs = std::filesystem;
 
@@ -53,28 +55,56 @@ int main(int argc, char* argv[]) {
         return 0;
     }
     
-    else if(command == "install") {
+    
+else if (command == "install") {
+
+    DependencyResolver resolver;
+    HttpClient httpClient;
+
+    try {
+        auto directDependencies =
+            resolver.readDependencies("safepkg.json");
+
+        if (directDependencies.empty()) {
+            std::cout << "No dependencies found in safepkg.json\n";
+            return 0;
+        }
+
+        DependencyResolver::MetadataProvider fetchMetadata =
+            [&httpClient](const std::string& packageName) {
+
+                std::string url =
+                    "https://registry.npmjs.org/" + packageName;
+
+                std::string response = httpClient.get(url);
+
+                return nlohmann::json::parse(response);
+            };
+
+        auto resolvedPackages =
+            resolver.resolve(directDependencies, fetchMetadata);
+
         PackageInstaller installer;
-        if(parsedCommand.arguments.size() == 0) {
-            std::cerr << "Error: 'install' command requires at least one package name as an argument.\n";
-            return 1;
+        installer.installResolvedPackages(resolvedPackages);
+
+        std::cout << "\nDependency resolution successful!\n";
+        std::cout << "Resolved packages:\n";
+
+        for (const auto& package : resolvedPackages) {
+            std::cout << package.first
+                      << "@" << package.second << '\n';
         }
-        for(int i = 0; i < parsedCommand.arguments.size(); i++) {
-            std::cout << "Installing package: " << parsedCommand.arguments[i] << '\n';
-        
-            std::string packageName = parsedCommand.arguments[i];
 
-            
-
-            if (!installer.installPackage(packageName)) {
-                std::cerr << "Package installation failed.\n";
-                return 1;
-            }
-
-            std::cout << "Package meta-data installed successfully!\n";                
-        }
-        return 0; 
     }
+    catch (const std::exception& e) {
+        std::cerr << "Installation failed: "
+                  << e.what() << '\n';
+        return 1;
+    }
+
+    return 0;
+}
+
         
     else{
         std::cerr << "Unknown command: " << command << '\n';

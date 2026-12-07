@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <map>
 #include <nlohmann/json.hpp>
 
 class PackageInstaller {
@@ -19,5 +20,9 @@ private:
 
 public:
     bool installPackage(const std::string& input);
+
+    void installResolvedPackages(
+    const std::map<std::string, std::string>& packages
+);
     
 };

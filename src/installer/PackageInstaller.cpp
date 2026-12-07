@@ -179,3 +179,18 @@ bool PackageInstaller::installFromMetadata(
 
     return true;
 }
+
+
+void PackageInstaller::installResolvedPackages(
+    const std::map<std::string, std::string>& packages
+) {
+    for (const auto& package : packages) {
+        const std::string& name = package.first;
+        const std::string& version = package.second;
+
+        std::cout << "\nInstalling "
+                  << name << "@" << version << '\n';
+
+        installVersion(name, version);
+    }
+}
