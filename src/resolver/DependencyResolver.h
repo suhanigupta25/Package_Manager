@@ -54,4 +54,8 @@ public:
     const std::map<std::string, std::string>& directDependencies,
     const MetadataProvider& fetchMetadata,
     ResolverState& state);
+
+    std::map<std::string, std::string> resolve(
+    const std::map<std::string, std::string>& directDependencies,
+    const MetadataProvider& fetchMetadata);
 };

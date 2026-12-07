@@ -8,8 +8,10 @@ using json = nlohmann::json;
 
 int failures = 0;
 
+static int test_num=0;
+
 void check(bool condition, const char* name) {
-    std::cout << (condition ? "PASS " : "FAIL ") << name << '\n';
+    std::cout << (condition ? "PASS " : "FAIL ") << name << ++test_num << '\n';
     if (!condition) ++failures;
 }
 
@@ -171,6 +173,56 @@ int main() {
         }
         check(failed, "missing package names its parent");
     }
+
+    // ---- resolve: the full loop ----
+    auto messageOf = [&](std::map<std::string, std::string> direct) {
+        try { resolver.resolve(direct, fakeRegistry); }
+        catch (const std::runtime_error& e) { return std::string(e.what()); }
+        return std::string();
+    };
+    auto has = [](const std::string& text, const std::string& part) {
+        return text.find(part) != std::string::npos;
+    };
+
+    reg = {{"a", {{"1.0.0", {{"c", "^1.0.0"}}}}},
+           {"b", {{"1.0.0", {{"c", "<1.5.0"}}}}},
+           {"c", {{"1.4.0", {}}, {"1.9.0", {{"extra", "1.0.0"}}}}},
+           {"extra", {{"1.0.0", {}}}}};
+    {
+        auto plan = resolver.resolve({{"a", "1.0.0"}, {"b", "1.0.0"}}, fakeRegistry);
+        check(plan["c"] == "1.4.0", "later requirement lowers an earlier choice");
+        check(plan.count("extra") == 0, "dependencies of the replaced version are dropped");
+    }
+
+    reg = {{"a", {{"1.0.0", {{"b", "^1.0.0"}}}}},
+           {"b", {{"1.0.0", {{"c", "1.0.0"}}}}}, {"c", {{"1.0.0", {}}}}};
+    check(resolver.resolve({{"a", "^1.0.0"}}, fakeRegistry).size() == 3,
+          "transitive plan");
+    check(resolver.resolve({}, fakeRegistry).empty(), "empty project");
+
+    reg = {{"a", {{"1.0.0", {{"c", "^1.0.0"}}}}},
+           {"b", {{"1.0.0", {{"c", "^2.0.0"}}}}},
+           {"c", {{"1.0.0", {}}, {"2.0.0", {}}}}};
+    std::string conflictMsg = messageOf({{"a", "1.0.0"}, {"b", "1.0.0"}});
+    check(has(conflictMsg, "conflict detected: c") &&
+          has(conflictMsg, "a@1.0.0: ^1.0.0") && has(conflictMsg, "b@1.0.0: ^2.0.0"),
+          "conflict names both parents");
+
+    reg = {{"a", {{"1.0.0", {{"b", "1.0.0"}}}}}, {"b", {{"1.0.0", {{"a", "1.0.0"}}}}}};
+    check(resolver.resolve({{"a", "1.0.0"}}, fakeRegistry).size() == 2, "cycle");
+
+    reg = {{"a", {{"1.0.0", {{"b", "latest"}}}}}, {"b", {{"1.0.0", {}}}}};
+    check(has(messageOf({{"a", "1.0.0"}}), "required by a@1.0.0"),
+          "unreadable range names the parent");
+
+    reg = {{"x", {{"1.0.0", {}}}}};
+    check(has(messageOf({{"x", "^9.0.0"}}), "conflict detected: x"),
+          "no matching version for a direct dependency");
+
+    reg = {{"a", {{"1.0.0", {}}, {"2.0.0", {{"b", "1.0.0"}}}}},
+           {"b", {{"1.0.0", {{"a", "<2.0.0"}}}}}};
+    check(has(messageOf({{"a", ">=1.0.0"}}), "stable result"),
+          "flip-flopping choices stop at the limit");
 
     return failures == 0 ? 0 : 1;
 }

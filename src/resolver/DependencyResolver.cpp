@@ -9,6 +9,9 @@
 #include <set>
 
 using json = nlohmann::json;
+namespace {
+const int MAX_PASSES = 100;
+}
 
 std::map<std::string, std::string>
 DependencyResolver::readDependencies(
@@ -245,4 +248,47 @@ RequirementMap DependencyResolver::collectRequirements(
     }
 
     return requirements;
+}
+
+
+std::map<std::string, std::string> DependencyResolver::resolve(
+    const std::map<std::string, std::string>& directDependencies,
+    const MetadataProvider& fetchMetadata
+) {
+    ResolverState state;
+
+    for (int pass = 0; pass < MAX_PASSES; ++pass) {
+        RequirementMap requirements = collectRequirements(
+            directDependencies, fetchMetadata, state);
+
+        bool changed = false;
+
+        for (const auto& entry : requirements) {
+            const std::string& name = entry.first;
+
+            std::string best = resolveWithRequirements(
+                name, getAvailableVersions(state.metadata[name]),
+                entry.second);
+
+            if (state.selected[name] != best) {
+                state.selected[name] = best;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            continue;
+        }
+
+        std::map<std::string, std::string> result;
+
+        for (const auto& entry : requirements) {
+            result[entry.first] = state.selected[entry.first];
+        }
+
+        return result;
+    }
+
+    throw std::runtime_error(
+        "Dependency resolution did not reach a stable result.");
 }
