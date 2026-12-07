@@ -35,6 +35,7 @@ add_executable(safepkg
     src/utils/ArchiveExtractor.cpp
     src/resolver/DependencyResolver.cpp
     src/resolver/VersionResolver.cpp
+    src/manifest/ManifestManager.cpp
 )
 target_include_directories(safepkg PRIVATE
     src
@@ -42,6 +43,7 @@ target_include_directories(safepkg PRIVATE
     src/installer
     src/utils
     src/resolver
+    src/manifest
 )
 target_link_libraries(safepkg PRIVATE
     cpr::cpr
