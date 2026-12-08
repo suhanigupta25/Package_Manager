@@ -224,5 +224,19 @@ int main() {
     check(has(messageOf({{"a", ">=1.0.0"}}), "stable result"),
           "flip-flopping choices stop at the limit");
 
+
+    std::vector<std::string> v{"0.9.0", "1.0.0", "1.2.0", "1.2.9",
+                               "1.9.0", "2.1.2", "2.9.0", "3.0.0"};
+    auto pick = [&](const std::string& r) {
+        return VersionResolver::resolveVersion(v, r);
+    };
+    check(pick("1") == "1.9.0", "major only");
+    check(pick("1.x") == "1.9.0", "x wildcard");
+    check(pick("1.2") == "1.2.9", "major.minor");
+    check(pick("*") == "3.0.0", "star");
+    check(pick(">= 2.1.2 < 3") == "2.9.0", "compound with partial");
+    check(pick("^1.2") == "1.9.0", "partial caret");
+    check(pick("~1.2.0") == "1.2.9", "full tilde still works");
+
     return failures == 0 ? 0 : 1;
 }

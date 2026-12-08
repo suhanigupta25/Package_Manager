@@ -23,6 +23,10 @@ private:
         const std::string& requirement
     );
 
+    static std::vector<VersionRange> parseRanges(
+        const std::string& requirement
+    );
+
     static bool matchesRange(
         const Version& actual,
         const VersionRange& range
