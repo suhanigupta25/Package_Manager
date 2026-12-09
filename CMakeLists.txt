@@ -36,6 +36,9 @@ add_executable(safepkg
     src/resolver/DependencyResolver.cpp
     src/resolver/VersionResolver.cpp
     src/manifest/ManifestManager.cpp
+    src/security/OsvClient.cpp
+    src/security/InstalledPackages.cpp
+    src/security/AuditReport.cpp
 )
 target_include_directories(safepkg PRIVATE
     src
@@ -44,6 +47,7 @@ target_include_directories(safepkg PRIVATE
     src/utils
     src/resolver
     src/manifest
+    src/security
 )
 target_link_libraries(safepkg PRIVATE
     cpr::cpr
@@ -59,3 +63,12 @@ add_executable(resolver_test
 )
 target_include_directories(resolver_test PRIVATE src/resolver)
 target_link_libraries(resolver_test PRIVATE nlohmann_json::nlohmann_json)
+
+add_executable(osv_test
+    tests/osv_test.cpp
+    src/security/OsvClient.cpp
+    src/security/AuditReport.cpp
+    src/resolver/VersionResolver.cpp
+)
+target_include_directories(osv_test PRIVATE src/security src/resolver)
+target_link_libraries(osv_test PRIVATE nlohmann_json::nlohmann_json)

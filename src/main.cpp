@@ -1,5 +1,6 @@
 #include <vector>
 #include <algorithm>
+#include <stdexcept>
 #include <cctype>
 #include <iostream>
 #include <fstream>
@@ -12,6 +13,10 @@
 #include "DependencyResolver.h"
 #include <nlohmann/json.hpp>
 #include "manifest/ManifestManager.h"
+#include "security/AuditReport.h"
+#include "security/InstalledPackages.h"
+#include "security/OsvClient.h"
+#include <cstdlib>
 
 bool isSafePackageName(const std::string& name) {
     if (name.empty() || name == "." || name == "..") {
@@ -25,6 +30,31 @@ bool isSafePackageName(const std::string& name) {
     }
 
     return true;
+}
+
+// "express", "express@4.21.2" or "express@^4.0.0".
+struct PackageSpec {
+    std::string name;
+    std::string requirement;
+};
+
+PackageSpec parsePackageSpec(const std::string& argument) {
+    size_t at = argument.find('@');
+
+    PackageSpec spec;
+    spec.name = argument.substr(0, at);
+    spec.requirement =
+        (at == std::string::npos) ? "*" : argument.substr(at + 1);
+
+    if (!isSafePackageName(spec.name)) {
+        throw std::runtime_error("Invalid package name: " + argument);
+    }
+
+    if (spec.requirement.empty()) {
+        throw std::runtime_error("Missing version after '@': " + argument);
+    }
+
+    return spec;
 }
 
 namespace fs = std::filesystem;
@@ -72,39 +102,27 @@ int main(int argc, char* argv[]) {
     }
     
         
-    else if (command == "install") {
-
-        if (parsedCommand.arguments.size() != 1) {
-            std::cerr << "Usage: safepkg install <package-name>\n";
-            return 1;
-        }
-
-        const std::string packageInput = parsedCommand.arguments[0];
-
-        // For now, support package names without an explicit version.
-        // We'll add package@version parsing in the next step.
-        if (packageInput.find('@') != std::string::npos) {
-            std::cerr << "Explicit package versions are not supported "
-                        "in this integration step yet.\n";
-            return 1;
-        }
-
-        const std::string packageName = packageInput;
+        else if (command == "install") {
 
         try {
             ManifestManager manifestManager("safepkg.json");
 
-            // 1. Read existing direct dependencies.
-            auto directDependencies =
-                manifestManager.readDependencies();
+            // 1. Start from the direct dependencies already in the manifest.
+            auto directDependencies = manifestManager.readDependencies();
 
-            // 2. Add the requested package to the in-memory map.
-            // The latest version will be fetched and resolved.
-            directDependencies[packageName] = "*";
+            // 2. Each argument is "name" or "name@version-or-range".
+            std::vector<std::string> requestedNames;
 
-            // 3. Create metadata provider.
+            for (const std::string& argument : parsedCommand.arguments) {
+                PackageSpec spec = parsePackageSpec(argument);
+
+                directDependencies[spec.name] = spec.requirement;
+                requestedNames.push_back(spec.name);
+            }
+
+            // 3. Resolve everything together, so conflicts between the
+            //    new packages and the old ones are found before installing.
             HttpClient httpClient;
-
             DependencyResolver resolver;
 
             DependencyResolver::MetadataProvider fetchMetadata =
@@ -122,11 +140,12 @@ int main(int argc, char* argv[]) {
                     return nlohmann::json::parse(response);
                 };
 
-            // 4. Resolve the complete dependency graph.
+            std::cout << "Resolving dependencies...\n";
+
             auto resolvedPackages =
                 resolver.resolve(directDependencies, fetchMetadata);
 
-            // 5. Install all resolved packages.
+            // 4. Install the whole plan.
             PackageInstaller installer;
 
             if (!installer.installResolvedPackages(resolvedPackages)) {
@@ -134,19 +153,66 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
 
-            // 6. Update manifest only after successful installation.
-            manifestManager.addDependency(
-                packageName,
-                resolvedPackages.at(packageName)
-            );
+            // 5. Update the manifest only after the install succeeded.
+            for (const std::string& name : requestedNames) {
+                manifestManager.addDependency(
+                    name, resolvedPackages.at(name));
+            }
 
             std::cout << "\nInstallation completed successfully!\n";
             return 0;
         }
         catch (const std::exception& e) {
-            std::cerr << "Installation failed: "
-                    << e.what() << '\n';
+            std::cerr << "Installation failed: " << e.what() << '\n';
             return 1;
+        }
+    }
+        else if (command == "audit") {
+
+        if (!parsedCommand.arguments.empty()) {
+            std::cerr << "Usage: safepkg audit\n";
+            return 1;
+        }
+
+        try {
+            std::vector<InstalledPackage> packages =
+                readInstalledPackages("node_modules");
+
+            if (packages.empty()) {
+                std::cout << "No packages installed.\n";
+                return 0;
+            }
+
+            std::cout << "Auditing " << packages.size()
+                      << " installed packages...\n";
+
+            // SAFEPKG_OSV_URL lets tests point the command at a local server.
+            const char* override = std::getenv("SAFEPKG_OSV_URL");
+            std::string baseUrl =
+                override ? override : "https://api.osv.dev";
+
+            HttpClient httpClient;
+
+            OsvClient osv(
+                [&httpClient](const std::string& url,
+                              const std::string& body) {
+                    return httpClient.postJson(url, body);
+                },
+                [&httpClient](const std::string& url) {
+                    return httpClient.getJson(url);
+                },
+                baseUrl
+            );
+
+            AuditResult result = osv.findVulnerabilities(packages);
+
+            std::cout << formatAuditReport(result, packages.size());
+
+            return countVulnerabilities(result) > 0 ? 1 : 0;
+        }
+        catch (const std::exception& e) {
+            std::cerr << "Audit failed: " << e.what() << '\n';
+            return 2;
         }
     }
 

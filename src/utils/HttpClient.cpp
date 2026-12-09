@@ -38,6 +38,53 @@ std::string HttpClient::get(const std::string& url) {
     return response.text;
 }
 
+namespace {
+
+std::string checkedText(const cpr::Response& response) {
+    if (response.error.code != cpr::ErrorCode::OK) {
+        throw std::runtime_error(
+            "HTTP request failed: " + response.error.message
+        );
+    }
+
+    if (response.status_code < 200 || response.status_code >= 300) {
+        throw std::runtime_error(
+            "HTTP error: " + std::to_string(response.status_code)
+        );
+    }
+
+    return response.text;
+}
+
+}
+
+std::string HttpClient::getJson(const std::string& url) {
+    return checkedText(cpr::Get(
+        cpr::Url{url},
+        cpr::Header{
+            {"Accept", "application/json"},
+            {"User-Agent", "safepkg/1.0"}
+        },
+        cpr::Timeout{15000}
+    ));
+}
+
+std::string HttpClient::postJson(
+    const std::string& url,
+    const std::string& body
+) {
+    return checkedText(cpr::Post(
+        cpr::Url{url},
+        cpr::Body{body},
+        cpr::Header{
+            {"Content-Type", "application/json"},
+            {"Accept", "application/json"},
+            {"User-Agent", "safepkg/1.0"}
+        },
+        cpr::Timeout{30000}
+    ));
+}
+
 bool HttpClient::downloadFile(
     const std::string& url,
     const std::string& outputPath
