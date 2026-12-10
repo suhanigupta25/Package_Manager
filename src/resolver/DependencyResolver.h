@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <nlohmann/json.hpp>
 #include <vector>
+#include <set>
 #include <LockfileManager.h>
 
 struct DependencyRequirement {
@@ -64,4 +65,9 @@ public:
     const std::map<std::string, std::string>& directDependencies,
     const std::map<std::string, LockedPackage>& lockedPackages
     );
+
+    static std::set<std::string> getReachablePackages(
+    const std::map<std::string, std::string>& directDependencies,
+    const std::map<std::string, LockedPackage>& lockedPackages
+);
 };

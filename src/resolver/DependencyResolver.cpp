@@ -376,3 +376,45 @@ void DependencyResolver::validateLockedPackages(
         }
     }
 }
+
+std::set<std::string> DependencyResolver::getReachablePackages(
+    const std::map<std::string, std::string>& directDependencies,
+    const std::map<std::string, LockedPackage>& lockedPackages
+) {
+    std::set<std::string> reachable;
+    std::queue<std::string> pending;
+
+    // Start traversal from direct dependencies.
+    for (const auto& [packageName, versionRange] : directDependencies) {
+        pending.push(packageName);
+    }
+
+    while (!pending.empty()) {
+        std::string packageName = pending.front();
+        pending.pop();
+
+        // Already processed.
+        if (reachable.count(packageName)) {
+            continue;
+        }
+
+        auto it = lockedPackages.find(packageName);
+
+        if (it == lockedPackages.end()) {
+            throw std::runtime_error(
+                "Package missing from lockfile: " + packageName
+            );
+        }
+
+        reachable.insert(packageName);
+
+        // Traverse its transitive dependencies.
+        for (const auto& [dependencyName, versionRange]
+             : it->second.dependencies) {
+
+            pending.push(dependencyName);
+        }
+    }
+
+    return reachable;
+}
