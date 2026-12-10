@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <nlohmann/json.hpp>
 #include <deque>
+#include <queue>
 #include <set>
 
 using json = nlohmann::json;
@@ -291,4 +292,87 @@ std::map<std::string, std::string> DependencyResolver::resolve(
 
     throw std::runtime_error(
         "Dependency resolution did not reach a stable result.");
+}
+
+
+void DependencyResolver::validateLockedPackages(
+    const std::map<std::string, std::string>& directDependencies,
+    const std::map<std::string, LockedPackage>& lockedPackages
+) {
+    std::set<std::string> expanded;
+    // Each queued item needs package name + required range.
+    std::queue<std::pair<std::string, std::string>> requirements;
+
+    for (const auto& dependency : directDependencies) {
+        requirements.push({
+            dependency.first,
+            dependency.second
+        });
+    }
+
+    while (!requirements.empty()) {
+        auto current = requirements.front();
+        requirements.pop();
+
+        const std::string& packageName = current.first;
+        const std::string& requiredRange = current.second;
+
+        auto locked = lockedPackages.find(packageName);
+
+        if (locked == lockedPackages.end()) {
+            throw std::runtime_error(
+                "Lockfile is missing package: " + packageName
+            );
+        }
+
+        const std::string& selectedVersion = locked->second.version;
+
+        // Check whether the locked version satisfies the requirement.
+        try {
+            Version parsedVersion =
+                VersionResolver::parseVersion(selectedVersion);
+
+            if (!VersionResolver::satisfiesRequirement(
+                    parsedVersion, requiredRange)) {
+
+                throw std::runtime_error(
+                    "Locked version conflict for " + packageName +
+                    ": selected " + selectedVersion +
+                    ", required " + requiredRange
+                );
+            }
+        }
+        catch (const std::runtime_error&) {
+            throw;
+        }
+        catch (const std::exception& e) {
+            throw std::runtime_error(
+                "Invalid locked version or requirement for " +
+                packageName + ": " + e.what()
+            );
+        }
+
+        // Expand each package only once to prevent infinite cycles.
+        if (!expanded.insert(packageName).second) {
+            continue;
+        }
+
+        // Visit this package's transitive dependencies.
+        for (const auto& dependency : locked->second.dependencies) {
+            requirements.push({
+                dependency.first,
+                dependency.second
+            });
+        }
+    }
+
+    // Every package in the lockfile must be reachable.
+    for (const auto& package : lockedPackages) {
+        if (expanded.count(package.first) == 0) {
+            throw std::runtime_error(
+                "Lockfile contains an unreachable package: " +
+                package.first
+            );
+        }
+    }
 }

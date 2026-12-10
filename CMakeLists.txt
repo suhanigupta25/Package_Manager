@@ -83,3 +83,14 @@ add_executable(lockfile_test
 target_include_directories(lockfile_test PRIVATE
     src/lockfile
 )
+
+add_executable(locked_packages_test
+    tests/locked_packages_test.cpp
+    src/resolver/DependencyResolver.cpp
+    src/resolver/VersionResolver.cpp
+)
+
+target_include_directories(locked_packages_test PRIVATE
+    src/resolver
+    src/lockfile
+)

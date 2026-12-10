@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <nlohmann/json.hpp>
 #include <vector>
+#include <LockfileManager.h>
 
 struct DependencyRequirement {
     std::string parentPackage;
@@ -58,4 +59,9 @@ public:
     std::map<std::string, std::string> resolve(
     const std::map<std::string, std::string>& directDependencies,
     const MetadataProvider& fetchMetadata);
+
+    void validateLockedPackages(
+    const std::map<std::string, std::string>& directDependencies,
+    const std::map<std::string, LockedPackage>& lockedPackages
+    );
 };
