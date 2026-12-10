@@ -57,6 +57,27 @@ int main() {
     check(available.size() == 6, "lists all version keys");
 
     std::vector<std::string> list{"4.18.0", "4.19.0", "4.21.2", "5.0.0"};
+
+    check(
+    VersionResolver::resolveVersionForAllRequirements(
+        list, {"*"}
+    ) == "5.0.0",
+    "wildcard selects highest available version"
+);
+
+check(
+    VersionResolver::resolveVersionForAllRequirements(
+        list, {"4.x"}
+    ) == "4.21.2",
+    "major wildcard"
+);
+
+check(
+    VersionResolver::resolveVersionForAllRequirements(
+        list, {"4.19.*"}
+    ) == "4.19.0",
+    "minor wildcard"
+);
     check(resolver.resolveDependencyVersion(list, "^4.0.0") == "4.21.2",
           "caret picks highest 4.x");
     check(resolver.resolveDependencyVersion(list, "~4.18.0") == "4.18.0",
