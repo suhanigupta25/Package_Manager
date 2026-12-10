@@ -18,6 +18,11 @@ private:
     const nlohmann::json& versionData
 );
 
+    bool isInstalledAtVersion(
+    const std::string& packageName,
+    const std::string& packageVersion
+);
+
 public:
     bool installPackage(const std::string& input);
 

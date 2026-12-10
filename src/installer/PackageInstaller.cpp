@@ -180,13 +180,18 @@ bool PackageInstaller::installFromMetadata(
     return true;
 }
 
-
 bool PackageInstaller::installResolvedPackages(
     const std::map<std::string, std::string>& packages
 ) {
     for (const auto& package : packages) {
         const std::string& name = package.first;
         const std::string& version = package.second;
+
+        if (isInstalledAtVersion(name, version)) {
+            std::cout << "\nSkipping " << name << "@"
+                      << version << " (already installed)\n";
+            continue;
+        }
 
         std::cout << "\nInstalling "
                   << name << "@" << version << '\n';
@@ -195,6 +200,40 @@ bool PackageInstaller::installResolvedPackages(
             return false;
         }
     }
-    return true;
 
+    return true;
+}
+
+bool PackageInstaller::isInstalledAtVersion(
+    const std::string& packageName,
+    const std::string& packageVersion
+) {
+    fs::path packageJsonPath =
+        fs::path("node_modules") / packageName / "package.json";
+
+    if (!fs::exists(packageJsonPath)) {
+        return false;
+    }
+
+    try {
+        std::ifstream file(packageJsonPath);
+
+        if (!file.is_open()) {
+            return false;
+        }
+
+        json packageData;
+        file >> packageData;
+
+        if (!packageData.contains("version") ||
+            !packageData["version"].is_string()) {
+            return false;
+        }
+
+        return packageData["version"].get<std::string>()
+               == packageVersion;
+    }
+    catch (const std::exception&) {
+        return false;
+    }
 }

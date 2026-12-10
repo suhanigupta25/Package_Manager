@@ -15,6 +15,7 @@
 #include "manifest/ManifestManager.h"
 #include "security/AuditReport.h"
 #include "security/InstalledPackages.h"
+#include "lockfile/LockfileManager.h"
 #include "security/OsvClient.h"
 #include <cstdlib>
 
@@ -102,72 +103,157 @@ int main(int argc, char* argv[]) {
     }
     
         
-        else if (command == "install") {
+    
+else if (command == "install") {
 
-        try {
-            ManifestManager manifestManager("safepkg.json");
+    try {
+        ManifestManager manifestManager("safepkg.json");
+        LockfileManager lockfileManager("safepkg-lock.json");
 
-            // 1. Start from the direct dependencies already in the manifest.
-            auto directDependencies = manifestManager.readDependencies();
+        DependencyResolver resolver;
+        PackageInstaller installer;
 
-            // 2. Each argument is "name" or "name@version-or-range".
-            std::vector<std::string> requestedNames;
+        // Read current project requirements.
+        auto directDependencies = manifestManager.readDependencies();
 
-            for (const std::string& argument : parsedCommand.arguments) {
-                PackageSpec spec = parsePackageSpec(argument);
+        // CASE 1: No arguments + existing lockfile.
+        // Install exactly what the lockfile specifies.
+        if (parsedCommand.arguments.empty() &&
+            fs::exists("safepkg-lock.json")) {
 
-                directDependencies[spec.name] = spec.requirement;
-                requestedNames.push_back(spec.name);
+            std::cout << "Reading lockfile...\n";
+
+            auto lockedPackages = lockfileManager.readPackages();
+
+            resolver.validateLockedPackages(
+                directDependencies,
+                lockedPackages
+            );
+
+            std::map<std::string, std::string> lockedVersions;
+
+            for (const auto& package : lockedPackages) {
+                lockedVersions[package.first] =
+                    package.second.version;
             }
 
-            // 3. Resolve everything together, so conflicts between the
-            //    new packages and the old ones are found before installing.
-            HttpClient httpClient;
-            DependencyResolver resolver;
+            std::cout << "Lockfile validated successfully.\n";
+            std::cout << "Installing locked versions...\n";
 
-            DependencyResolver::MetadataProvider fetchMetadata =
-                [&httpClient](const std::string& name) {
-                    std::string response = httpClient.get(
-                        "https://registry.npmjs.org/" + name
-                    );
-
-                    if (response.empty()) {
-                        throw std::runtime_error(
-                            "Failed to fetch metadata for " + name
-                        );
-                    }
-
-                    return nlohmann::json::parse(response);
-                };
-
-            std::cout << "Resolving dependencies...\n";
-
-            auto resolvedPackages =
-                resolver.resolve(directDependencies, fetchMetadata);
-
-            // 4. Install the whole plan.
-            PackageInstaller installer;
-
-            if (!installer.installResolvedPackages(resolvedPackages)) {
-                std::cerr << "Package installation failed.\n";
-                return 1;
-            }
-
-            // 5. Update the manifest only after the install succeeded.
-            for (const std::string& name : requestedNames) {
-                manifestManager.addDependency(
-                    name, resolvedPackages.at(name));
+            if (!installer.installResolvedPackages(lockedVersions)) {
+                throw std::runtime_error(
+                    "Installation of locked packages failed."
+                );
             }
 
             std::cout << "\nInstallation completed successfully!\n";
             return 0;
         }
-        catch (const std::exception& e) {
-            std::cerr << "Installation failed: " << e.what() << '\n';
-            return 1;
+
+        // CASE 2: Explicit package arguments OR no lockfile.
+        // Resolve a fresh dependency graph.
+        std::vector<std::string> requestedNames;
+
+        for (const std::string& argument : parsedCommand.arguments) {
+            PackageSpec spec = parsePackageSpec(argument);
+
+            directDependencies[spec.name] = spec.requirement;
+            requestedNames.push_back(spec.name);
         }
+
+        // Cache metadata so we don't fetch it again while
+        // constructing the lockfile.
+        HttpClient httpClient;
+
+        std::map<std::string, nlohmann::json> metadataCache;
+
+        DependencyResolver::MetadataProvider fetchMetadata =
+            [&httpClient, &metadataCache](
+                const std::string& name
+            ) {
+                auto cached = metadataCache.find(name);
+
+                if (cached != metadataCache.end()) {
+                    return cached->second;
+                }
+
+                std::string response = httpClient.get(
+                    "https://registry.npmjs.org/" + name
+                );
+
+                if (response.empty()) {
+                    throw std::runtime_error(
+                        "Failed to fetch metadata for " + name
+                    );
+                }
+
+                nlohmann::json metadata =
+                    nlohmann::json::parse(response);
+
+                metadataCache[name] = metadata;
+
+                return metadata;
+            };
+
+        std::cout << "Resolving dependencies...\n";
+
+        auto resolvedPackages =
+            resolver.resolve(directDependencies, fetchMetadata);
+
+        // Construct the complete lockfile from the exact
+        // versions selected by the resolver.
+        std::map<std::string, LockedPackage> newLockfile;
+
+        for (const auto& package : resolvedPackages) {
+
+            const std::string& name = package.first;
+            const std::string& version = package.second;
+
+            LockedPackage lockedPackage;
+
+            lockedPackage.version = version;
+
+            lockedPackage.dependencies =
+                resolver.readDependenciesFromMetadata(
+                    metadataCache.at(name),
+                    version
+                );
+
+            newLockfile[name] = lockedPackage;
+        }
+
+        // Install all resolved packages.
+        if (!installer.installResolvedPackages(resolvedPackages)) {
+            throw std::runtime_error(
+                "Package installation failed."
+            );
+        }
+
+        // Update direct dependencies in the manifest.
+        for (const std::string& name : requestedNames) {
+            manifestManager.addDependency(
+                name,
+                resolvedPackages.at(name)
+            );
+        }
+
+        // Persist the new resolved dependency graph.
+        lockfileManager.writePackages(newLockfile);
+
+        std::cout << "\nManifest and lockfile updated successfully!\n";
+        std::cout << "Installation completed successfully!\n";
+
+        return 0;
     }
-        else if (command == "audit") {
+    catch (const std::exception& e) {
+        std::cerr << "Installation failed: "
+                  << e.what() << '\n';
+        return 1;
+    }
+}
+
+    
+    else if (command == "audit") {
 
         if (!parsedCommand.arguments.empty()) {
             std::cerr << "Usage: safepkg audit\n";
