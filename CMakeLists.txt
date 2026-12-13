@@ -31,7 +31,9 @@ add_executable(safepkg
     src/main.cpp
     src/cli/CommandParser.cpp
     src/installer/PackageInstaller.cpp
+    src/installer/InstallTransaction.cpp
     src/utils/HttpClient.cpp
+    src/utils/Integrity.cpp
     src/utils/ArchiveExtractor.cpp
     src/resolver/DependencyResolver.cpp
     src/resolver/VersionResolver.cpp
@@ -40,7 +42,7 @@ add_executable(safepkg
     src/security/InstalledPackages.cpp
     src/security/AuditReport.cpp
     src/lockfile/LockfileManager.cpp
-    src/installer/InstallTransaction.cpp
+  
 )
 target_include_directories(safepkg PRIVATE
     src
@@ -106,3 +108,9 @@ target_include_directories(install_transaction_test PRIVATE
 target_link_libraries(lockfile_test PRIVATE nlohmann_json::nlohmann_json)
 target_link_libraries(reachable_packages_test PRIVATE nlohmann_json::nlohmann_json)
 target_link_libraries(install_transaction_test PRIVATE nlohmann_json::nlohmann_json)
+
+add_executable(integrity_test
+    tests/integrity_test.cpp
+    src/utils/Integrity.cpp
+)
+target_include_directories(integrity_test PRIVATE src/utils)

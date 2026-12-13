@@ -8,6 +8,7 @@
 #include <nlohmann/json.hpp>
 #include <ArchiveExtractor.h>
 #include <TempFile.h>
+#include "Integrity.h"
 
 using json = nlohmann::json;
 namespace fs=std::filesystem;
@@ -48,6 +49,17 @@ void PackageInstaller::stageOne(
 
     TemporaryFile archiveCleanup(archivePath);
     client.downloadFile(tarballUrl, archivePath.string());
+
+        // 2b. Compare the file with the checksum the registry published.
+    //     Very old packages have none; we warn and carry on for those.
+    if (data["dist"].contains("integrity") &&
+        data["dist"]["integrity"].is_string()) {
+        verifyIntegrity(archivePath.string(),
+                        data["dist"]["integrity"].get<std::string>());
+    } else {
+        std::cerr << "Warning: " << packageName << "@" << packageVersion
+                  << " has no integrity checksum; it was not verified.\n";
+    }
 
     // 3. Extract into the staging folder, not into node_modules.
     fs::path stagedPath = transaction.stagedPath(packageName);

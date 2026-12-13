@@ -22,5 +22,8 @@ run() {  # name  bad-package  mode
 
 run "normal install (expect all 3 packages, lockfile yes)" "" ""
 run "download fails (expect nothing installed)"            lib http500
-run "archive cut in half (expect nothing installed)"       lib truncate
+run "archive cut in half (expect integrity failure)"        lib truncate
 run "wrong version inside the archive (expect nothing)"    lib wrongver
+run "registry checksum does not match (expect nothing)"      lib badhash
+run "file swapped after checksum was made (expect nothing)"  lib swapped
+run "no checksum published (warning, installs normally)"     lib noint

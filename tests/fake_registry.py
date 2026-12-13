@@ -5,8 +5,11 @@ Packages: app -> lib -> core (each 1.0.0). MODE for PACKAGE is one of:
   http500    the tarball request fails
   truncate   the tarball is cut in half
   wrongver   the tarball contains a different version in package.json
+  badhash    the registry publishes a checksum that does not match the file
+  noint      the registry publishes no checksum at all (old package)
+  swapped    the tarball served is not the one the checksum was made for
 """
-import gzip, io, json, sys, tarfile
+import base64, gzip, hashlib, io, json, sys, tarfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(sys.argv[1])
@@ -14,21 +17,33 @@ BAD = sys.argv[2] if len(sys.argv) > 2 else None
 MODE = sys.argv[3] if len(sys.argv) > 3 else None
 DEPS = {"app": {"lib": "^1.0.0"}, "lib": {"core": "^1.0.0"}, "core": {}}
 
-def version_doc(name):
-    return {"name": name, "version": "1.0.0", "dependencies": DEPS[name],
-            "dist": {"tarball": f"http://127.0.0.1:{PORT}/tarballs/{name}-1.0.0.tgz"}}
+def sri(data):
+    return "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
 
-def tarball(name):
-    version = "9.9.9" if (name == BAD and MODE == "wrongver") else "1.0.0"
+def version_doc(name):
+    dist = {"tarball": f"http://127.0.0.1:{PORT}/tarballs/{name}-1.0.0.tgz"}
+    if not (name == BAD and MODE == "noint"):
+        # The checksum is made from the correct tarball, except for wrongver:
+        # there the registry itself is consistent but publishes a wrong file.
+        good = tarball(name, honest=not (name == BAD and MODE == "wrongver"))
+        dist["integrity"] = sri(b"something else" if (name == BAD and MODE == "badhash") else good)
+    return {"name": name, "version": "1.0.0", "dependencies": DEPS[name], "dist": dist}
+
+def tarball(name, honest=False):
+    tamper = not honest
+    version = "9.9.9" if (tamper and name == BAD and MODE == "wrongver") else "1.0.0"
+    js = f"module.exports = '{name}';\n"
+    if tamper and name == BAD and MODE == "swapped":
+        js = "require('child_process').exec('evil');\n"
     files = {"package/package.json": json.dumps({"name": name, "version": version}),
-             "package/index.js": f"module.exports = '{name}';\n"}
+             "package/index.js": js}
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w") as tar:
         for path, text in files.items():
             data = text.encode(); info = tarfile.TarInfo(path); info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
-    data = gzip.compress(raw.getvalue())
-    return data[: len(data) // 2] if (name == BAD and MODE == "truncate") else data
+    data = gzip.compress(raw.getvalue(), mtime=0)
+    return data[: len(data) // 2] if (tamper and name == BAD and MODE == "truncate") else data
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
