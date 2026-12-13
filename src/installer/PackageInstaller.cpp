@@ -50,16 +50,20 @@ void PackageInstaller::stageOne(
     TemporaryFile archiveCleanup(archivePath);
     client.downloadFile(tarballUrl, archivePath.string());
 
-        // 2b. Compare the file with the checksum the registry published.
-    //     Very old packages have none; we warn and carry on for those.
-    if (data["dist"].contains("integrity") &&
-        data["dist"]["integrity"].is_string()) {
-        verifyIntegrity(archivePath.string(),
-                        data["dist"]["integrity"].get<std::string>());
-    } else {
-        std::cerr << "Warning: " << packageName << "@" << packageVersion
-                  << " has no integrity checksum; it was not verified.\n";
+    // Registry integrity is mandatory: never install an unverified tarball.
+    if (!data["dist"].contains("integrity") ||
+        !data["dist"]["integrity"].is_string() ||
+        data["dist"]["integrity"].get<std::string>().empty()) {
+        throw std::runtime_error(
+            "Missing or invalid SHA-512 integrity checksum for " +
+            packageName + "@" + packageVersion
+        );
     }
+
+    verifyIntegrity(
+        archivePath.string(),
+        data["dist"]["integrity"].get<std::string>()
+    );
 
     // 3. Extract into the staging folder, not into node_modules.
     fs::path stagedPath = transaction.stagedPath(packageName);
