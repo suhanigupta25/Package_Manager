@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(safepkg VERSION 0.1.0 LANGUAGES CXX)
+enable_testing()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -114,3 +115,10 @@ add_executable(integrity_test
     src/utils/Integrity.cpp
 )
 target_include_directories(integrity_test PRIVATE src/utils)
+
+add_test(NAME resolver_test COMMAND resolver_test)
+add_test(NAME osv_test COMMAND osv_test)
+add_test(NAME lockfile_test COMMAND lockfile_test)
+add_test(NAME reachable_packages_test COMMAND reachable_packages_test)
+add_test(NAME install_transaction_test COMMAND install_transaction_test)
+add_test(NAME integrity_test COMMAND integrity_test)
