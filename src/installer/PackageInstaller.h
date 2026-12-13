@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <map>
@@ -5,11 +6,14 @@
 #include <vector>
 
 #include "InstallTransaction.h"
+#include "utils/IHttpClient.h"
+#include "IArchiveExtractor.h"
 
 class PackageInstaller {
 private:
-    // Downloads one package and extracts it into the transaction's
-    // staging folder. Throws if anything is wrong with it.
+    IHttpClient& client;
+    IArchiveExtractor& extractor;
+
     void stageOne(
         const std::string& packageName,
         const std::string& packageVersion,
@@ -22,15 +26,16 @@ private:
     );
 
 public:
-    // Stage every package that is not already installed at the wanted
-    // version. node_modules is not changed. Returns the staged names;
-    // throws on the first failure.
+    PackageInstaller(
+        IHttpClient& client,
+        IArchiveExtractor& extractor
+    );
+
     std::vector<std::string> stagePackages(
         const std::map<std::string, std::string>& packages,
         InstallTransaction& transaction
     );
 
-    // Stage and commit in one step, for callers that change nothing else.
     bool installResolvedPackages(
         const std::map<std::string, std::string>& packages
     );
