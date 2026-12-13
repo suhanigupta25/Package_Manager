@@ -18,6 +18,10 @@
 #include "lockfile/LockfileManager.h"
 #include "security/OsvClient.h"
 #include <cstdlib>
+#include "installer/InstallTransaction.h"
+#include "utils/FileSnapshot.h"
+#include "utils/RegistryUrl.h"
+
 
 bool isSafePackageName(const std::string& name) {
     if (name.empty() || name == "." || name == "..") {
@@ -178,7 +182,7 @@ else if (command == "install") {
                 }
 
                 std::string response = httpClient.get(
-                    "https://registry.npmjs.org/" + name
+                    registryBaseUrl() + "/" + name
                 );
 
                 if (response.empty()) {
@@ -222,23 +226,31 @@ else if (command == "install") {
             newLockfile[name] = lockedPackage;
         }
 
-        // Install all resolved packages.
-        if (!installer.installResolvedPackages(resolvedPackages)) {
-            throw std::runtime_error(
-                "Package installation failed."
-            );
-        }
+                    // 1. Download and check every package first. node_modules is
+            //    not touched until all of them are ready.
+            InstallTransaction transaction;
 
-        // Update direct dependencies in the manifest.
-        for (const std::string& name : requestedNames) {
-            manifestManager.addDependency(
-                name,
-                resolvedPackages.at(name)
-            );
-        }
+            std::vector<std::string> staged =
+                installer.stagePackages(resolvedPackages, transaction);
 
-        // Persist the new resolved dependency graph.
-        lockfileManager.writePackages(newLockfile);
+            // 2. Remember the project files. If anything below fails, they are
+            //    put back, and then the transaction removes the new packages.
+            FileSnapshot manifestSnapshot("safepkg.json");
+            FileSnapshot lockfileSnapshot("safepkg-lock.json");
+
+            // 3. Commit: packages, then manifest, then lockfile.
+            transaction.commit(staged);
+
+            for (const std::string& name : requestedNames) {
+                manifestManager.addDependency(name, resolvedPackages.at(name));
+            }
+
+            lockfileManager.writePackages(newLockfile);
+
+            // 4. Everything worked, so keep all of it.
+            manifestSnapshot.keep();
+            lockfileSnapshot.keep();
+            transaction.finish();
 
         std::cout << "\nManifest and lockfile updated successfully!\n";
         std::cout << "Installation completed successfully!\n";

@@ -40,6 +40,7 @@ add_executable(safepkg
     src/security/InstalledPackages.cpp
     src/security/AuditReport.cpp
     src/lockfile/LockfileManager.cpp
+    src/installer/InstallTransaction.cpp
 )
 target_include_directories(safepkg PRIVATE
     src
@@ -94,3 +95,14 @@ target_include_directories(reachable_packages_test PRIVATE
     src/resolver
     src/lockfile
 )
+add_executable(install_transaction_test
+    tests/install_transaction_test.cpp
+    src/installer/InstallTransaction.cpp
+)
+target_include_directories(install_transaction_test PRIVATE
+    src/installer
+    src/utils
+)
+target_link_libraries(lockfile_test PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(reachable_packages_test PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(install_transaction_test PRIVATE nlohmann_json::nlohmann_json)

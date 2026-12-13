@@ -1,33 +1,37 @@
 #pragma once
 
-#include <string>
 #include <map>
-#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+#include "InstallTransaction.h"
 
 class PackageInstaller {
 private:
-    bool isValidPackageName(const std::string& packageName);
+    // Downloads one package and extracts it into the transaction's
+    // staging folder. Throws if anything is wrong with it.
+    void stageOne(
+        const std::string& packageName,
+        const std::string& packageVersion,
+        InstallTransaction& transaction
+    );
 
-    bool installVersion(
+    bool isInstalledAtVersion(
         const std::string& packageName,
         const std::string& packageVersion
     );
-    bool installFromMetadata(
-    const std::string& packageName,
-    const std::string& packageVersion,
-    const nlohmann::json& versionData
-);
-
-    bool isInstalledAtVersion(
-    const std::string& packageName,
-    const std::string& packageVersion
-);
 
 public:
-    bool installPackage(const std::string& input);
+    // Stage every package that is not already installed at the wanted
+    // version. node_modules is not changed. Returns the staged names;
+    // throws on the first failure.
+    std::vector<std::string> stagePackages(
+        const std::map<std::string, std::string>& packages,
+        InstallTransaction& transaction
+    );
 
+    // Stage and commit in one step, for callers that change nothing else.
     bool installResolvedPackages(
-    const std::map<std::string, std::string>& packages
-);
-    
+        const std::map<std::string, std::string>& packages
+    );
 };
