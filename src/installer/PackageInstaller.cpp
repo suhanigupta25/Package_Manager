@@ -48,15 +48,19 @@ void PackageInstaller::stageOne(
     fs::create_directories(archivePath.parent_path());
 
     TemporaryFile archiveCleanup(archivePath);
-    client.downloadFile(tarballUrl, archivePath.string());
+    if (!client.downloadFile(tarballUrl, archivePath.string())) {
+    throw std::runtime_error(
+        "Failed to download package tarball: " + tarballUrl
+    );
+}
 
     // Registry integrity is mandatory: never install an unverified tarball.
     if (!data["dist"].contains("integrity") ||
-        !data["dist"]["integrity"].is_string() ||
-        data["dist"]["integrity"].get<std::string>().empty()) {
-        throw std::runtime_error(
-            "Missing or invalid SHA-512 integrity checksum for " +
-            packageName + "@" + packageVersion
+    !data["dist"]["integrity"].is_string() ||
+    data["dist"]["integrity"].get<std::string>().empty()) {
+    throw std::runtime_error(
+        "Missing or invalid SHA-512 integrity checksum for " +
+        packageName + "@" + packageVersion
         );
     }
 
