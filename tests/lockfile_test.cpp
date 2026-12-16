@@ -140,7 +140,7 @@ int main() {
     {
         std::ofstream file(lockPath);
         file << R"({
-            "lockfileVersion": 1,
+            "lockfileVersion": 2,
             "packages": {
                 "express": {
                     "version": 5
