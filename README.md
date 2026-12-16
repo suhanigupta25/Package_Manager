@@ -102,14 +102,14 @@ safepkg --version
 
 | Component | Responsibility |
 |---|---|
-| `cli/` | Command-line parsing |
-| `commands/` | CLI command implementations |
-| `manifest/` | Manifest management |
-| `resolver/` | Dependency and version resolution |
-| `installer/` | Package downloads, staging, installation and rollback |
-| `lockfile/` | Lockfile management |
-| `security/` | OSV vulnerability auditing |
-| `utils/` | HTTP, archive extraction and integrity utilities |
+| `src/cli/` | Command-line parsing |
+| `src/commands/` | CLI command implementations |
+| `src/manifest/` | Manifest management |
+| `src/resolver/` | Dependency and version resolution |
+| `src/installer/` | Package downloads, staging, installation and rollback |
+| `src/lockfile/` | Lockfile management |
+| `src/security/` | OSV vulnerability auditing |
+| `src/utils/` | HTTP, archive extraction and integrity utilities |
 
 ## Installation behavior
 

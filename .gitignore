@@ -29,3 +29,4 @@ test_extracted/
 
 safepkg-lock.json
 safepkg.json
+safepkg-lock.backup.json
