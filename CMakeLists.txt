@@ -67,7 +67,9 @@ target_include_directories(safepkg PRIVATE
     src/security
     src/lockfile
 )
-
+target_compile_definitions(safepkg PRIVATE
+    SAFEPKG_VERSION="${PROJECT_VERSION}"
+)
 target_link_libraries(safepkg PRIVATE
     cpr::cpr
     nlohmann_json::nlohmann_json
