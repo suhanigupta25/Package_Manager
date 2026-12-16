@@ -7,7 +7,7 @@ class IArchiveExtractor {
 public:
     virtual ~IArchiveExtractor() = default;
 
-    virtual void extract(
+    virtual bool extract(
         const std::string& archivePath,
         const std::string& destinationPath
     ) = 0;
