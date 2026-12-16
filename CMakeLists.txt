@@ -212,3 +212,10 @@ add_test(NAME reachable_packages_test COMMAND reachable_packages_test)
 add_test(NAME install_transaction_test COMMAND install_transaction_test)
 add_test(NAME integrity_test COMMAND integrity_test)
 add_test(NAME locked_packages_test COMMAND locked_packages_test)
+
+add_test(
+    NAME locked_install_integration
+    COMMAND bash
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/locked_install_scenarios.sh
+        $<TARGET_FILE:safepkg>
+)
