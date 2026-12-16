@@ -25,4 +25,7 @@ node_modules/
 test_extracted/
 
 .safepkg-tmp/
-*.restore
+*.restore*
+
+safepkg-lock.json
+safepkg.json

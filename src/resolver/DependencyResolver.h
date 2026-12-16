@@ -6,7 +6,7 @@
 #include <nlohmann/json.hpp>
 #include <vector>
 #include <set>
-#include <LockfileManager.h>
+#include "lockfile/LockfileManager.h"
 
 struct DependencyRequirement {
     std::string parentPackage;

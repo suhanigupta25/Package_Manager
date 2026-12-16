@@ -8,7 +8,7 @@ class HttpClient : public IHttpClient {
 public:
     HttpClient();
 
-    std::string get(const std::string& url);
+    std::string get(const std::string& url) override;
 
     std::string getJson(const std::string& url) override;
 

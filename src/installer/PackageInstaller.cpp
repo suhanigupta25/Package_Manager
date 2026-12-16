@@ -3,17 +3,19 @@
 #include <fstream>
 #include <filesystem>
 #include "PackageInstaller.h"
-#include "HttpClient.h"
 #include "RegistryUrl.h"
 #include <nlohmann/json.hpp>
-#include <ArchiveExtractor.h>
 #include <TempFile.h>
 #include "Integrity.h"
 
 using json = nlohmann::json;
 namespace fs=std::filesystem;
 
-HttpClient client;
+PackageInstaller::PackageInstaller(
+    IHttpClient& httpClient,
+    IArchiveExtractor& archiveExtractor
+) : client(httpClient), extractor(archiveExtractor) {}
+
 
 void PackageInstaller::stageOne(
     const std::string& packageName,
@@ -74,7 +76,6 @@ void PackageInstaller::stageOne(
 
     fs::create_directories(stagedPath);
 
-    ArchiveExtractor extractor;
 
     if (!extractor.extract(archivePath.string(), stagedPath.string())) {
         throw std::runtime_error("Extraction failed.");

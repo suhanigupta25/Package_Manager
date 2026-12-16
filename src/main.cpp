@@ -9,6 +9,7 @@
 #include <exception>
 #include "cli/CommandParser.h"
 #include "installer/PackageInstaller.h"
+#include "ArchiveExtractor.h"
 #include "HttpClient.h"
 #include "DependencyResolver.h"
 #include <nlohmann/json.hpp>
@@ -115,7 +116,9 @@ else if (command == "install") {
         LockfileManager lockfileManager("safepkg-lock.json");
 
         DependencyResolver resolver;
-        PackageInstaller installer;
+        HttpClient httpClient;
+        ArchiveExtractor archiveExtractor;
+        PackageInstaller installer(httpClient, archiveExtractor);
 
         // Read current project requirements.
         auto directDependencies = manifestManager.readDependencies();
@@ -167,7 +170,6 @@ else if (command == "install") {
 
         // Cache metadata so we don't fetch it again while
         // constructing the lockfile.
-        HttpClient httpClient;
 
         std::map<std::string, nlohmann::json> metadataCache;
 

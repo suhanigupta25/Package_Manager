@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "InstallTransaction.h"
-#include "utils/IHttpClient.h"
+#include "IHttpClient.h"
 #include "IArchiveExtractor.h"
 
 class PackageInstaller {

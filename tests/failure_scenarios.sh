@@ -26,4 +26,4 @@ run "archive cut in half (expect integrity failure)"        lib truncate
 run "wrong version inside the archive (expect nothing)"    lib wrongver
 run "registry checksum does not match (expect nothing)"      lib badhash
 run "file swapped after checksum was made (expect nothing)"  lib swapped
-run "no checksum published (warning, installs normally)"     lib noint
+run "no checksum published (warning, expect failure)"     lib noint
