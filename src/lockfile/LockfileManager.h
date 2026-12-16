@@ -9,6 +9,7 @@
 struct LockedPackage {
     std::string version;
     std::map<std::string, std::string> dependencies;
+    std::string integrity;
 };
 
 class LockfileManager {

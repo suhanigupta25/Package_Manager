@@ -17,13 +17,17 @@ private:
     void stageOne(
         const std::string& packageName,
         const std::string& packageVersion,
+        const std::string& expectedIntegrity,
         InstallTransaction& transaction
+       
     );
 
     bool isInstalledAtVersion(
         const std::string& packageName,
         const std::string& packageVersion
     );
+    using IntegrityMap = std::map<std::string, std::string>;
+
 
 public:
     PackageInstaller(
@@ -32,11 +36,14 @@ public:
     );
 
     std::vector<std::string> stagePackages(
-        const std::map<std::string, std::string>& packages,
-        InstallTransaction& transaction
-    );
+    const std::map<std::string, std::string>& packages,
+    const std::map<std::string, std::string>& integrities,
+    InstallTransaction& transaction
+);
 
     bool installResolvedPackages(
-        const std::map<std::string, std::string>& packages
+        const std::map<std::string, std::string>& packages,
+            const std::map<std::string, std::string>& integrities
+        
     );
 };

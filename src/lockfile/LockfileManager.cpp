@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <stdexcept>
+#include <iostream>
 
 using json = nlohmann::json;
 
@@ -37,11 +38,12 @@ LockfileManager::readPackages() const {
             "Invalid lockfile JSON: " + std::string(e.what())
         );
     }
+    
 
     if (!data.is_object() ||
         !data.contains("lockfileVersion") ||
         !data["lockfileVersion"].is_number_integer() ||
-        data["lockfileVersion"] != 1 ||
+        data["lockfileVersion"] != 2 ||
         !data.contains("packages") ||
         !data["packages"].is_object()) {
 
@@ -62,7 +64,11 @@ LockfileManager::readPackages() const {
             !packageData["version"].is_string() ||
             packageData["version"].get<std::string>().empty() ||
             !packageData.contains("dependencies") ||
-            !packageData["dependencies"].is_object()) {
+            !packageData["dependencies"].is_object() ||
+            !packageData.contains("integrity") ||
+            !packageData["integrity"].is_string() ||
+            packageData["integrity"].get<std::string>().empty()
+        ) {
 
             throw std::runtime_error(
                 "Invalid lockfile entry for package: " + packageName
@@ -73,6 +79,8 @@ LockfileManager::readPackages() const {
 
         package.version =
             packageData["version"].get<std::string>();
+
+        package.integrity = packageData["integrity"].get<std::string>();
 
         for (const auto& dependency :
              packageData["dependencies"].items()) {
@@ -101,7 +109,7 @@ void LockfileManager::writePackages(
 
     json data;
 
-    data["lockfileVersion"] = 1;
+    data["lockfileVersion"] = 2;
     data["packages"] = json::object();
 
     for (const auto& item : packages) {
@@ -117,7 +125,8 @@ void LockfileManager::writePackages(
 
         data["packages"][packageName] = {
             {"version", package.version},
-            {"dependencies", package.dependencies}
+            {"dependencies", package.dependencies},
+            {"integrity", package.integrity}
         };
     }
 

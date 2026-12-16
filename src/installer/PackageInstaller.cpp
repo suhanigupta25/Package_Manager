@@ -20,6 +20,7 @@ PackageInstaller::PackageInstaller(
 void PackageInstaller::stageOne(
     const std::string& packageName,
     const std::string& packageVersion,
+    const std::string& expectedIntegrity,
     InstallTransaction& transaction
 ) {
     // 1. Ask the registry where this exact version can be downloaded.
@@ -57,18 +58,18 @@ void PackageInstaller::stageOne(
 }
 
     // Registry integrity is mandatory: never install an unverified tarball.
-    if (!data["dist"].contains("integrity") ||
-    !data["dist"]["integrity"].is_string() ||
-    data["dist"]["integrity"].get<std::string>().empty()) {
-    throw std::runtime_error(
-        "Missing or invalid SHA-512 integrity checksum for " +
-        packageName + "@" + packageVersion
+    // Always verify against the checksum supplied by the caller.
+        // For locked installs, this comes from the lockfile.
+    if (expectedIntegrity.empty()) {
+        throw std::runtime_error(
+            "Missing expected integrity for " +
+            packageName + "@" + packageVersion
         );
     }
 
     verifyIntegrity(
         archivePath.string(),
-        data["dist"]["integrity"].get<std::string>()
+        expectedIntegrity
     );
 
     // 3. Extract into the staging folder, not into node_modules.
@@ -100,6 +101,7 @@ void PackageInstaller::stageOne(
 
 std::vector<std::string> PackageInstaller::stagePackages(
     const std::map<std::string, std::string>& packages,
+    const std::map<std::string, std::string>& integrities,
     InstallTransaction& transaction
 ) {
     std::vector<std::string> staged;
@@ -117,7 +119,15 @@ std::vector<std::string> PackageInstaller::stagePackages(
         std::cout << "\nInstalling " << name << "@" << version << '\n';
 
         try {
-            stageOne(name, version, transaction);
+            auto integrityIt = integrities.find(name);
+
+            if (integrityIt == integrities.end() ||
+                integrityIt->second.empty()) {
+                throw std::runtime_error(
+                    "Missing locked integrity for " + name + "@" + version
+                );
+            }
+            stageOne(name, version, integrityIt->second, transaction);
         }
         catch (const std::exception& e) {
             throw std::runtime_error(
@@ -131,13 +141,14 @@ std::vector<std::string> PackageInstaller::stagePackages(
 }
 
 bool PackageInstaller::installResolvedPackages(
-    const std::map<std::string, std::string>& packages
+    const std::map<std::string, std::string>& packages,
+    const std::map<std::string, std::string>& integrities
 ) {
     try {
         InstallTransaction transaction;
 
         std::vector<std::string> staged =
-            stagePackages(packages, transaction);
+            stagePackages(packages, integrities, transaction);
 
         transaction.commit(staged);
         transaction.finish();

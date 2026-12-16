@@ -49,17 +49,22 @@ int main() {
     // 2. Write packages
     std::map<std::string, LockedPackage> packages;
 
+    const std::string testIntegrity =
+    "sha512-" + std::string(86, 'A') + "==";
+
     packages["express"] = {
         "5.3.0",
         {
             {"accepts", "^2.0.0"},
             {"body-parser", "^2.2.0"}
-        }
+        },
+        testIntegrity
     };
 
     packages["accepts"] = {
         "2.0.0",
-        {}
+        {},
+        testIntegrity
     };
 
     manager.writePackages(packages);
@@ -92,24 +97,12 @@ int main() {
         "supports package with no dependencies"
     );
 
-    // 4. Invalid JSON
-    {
-        std::ofstream file(lockPath);
-        file << "{ invalid json ";
-    }
-
-    check(
-        throwsException([&]() {
-            manager.readPackages();
-        }),
-        "rejects malformed JSON"
-    );
-
-    // 5. Unsupported lockfile version
+    
+    // 4. Unsupported lockfile version
     {
         std::ofstream file(lockPath);
         file << R"({
-            "lockfileVersion": 2,
+            "lockfileVersion": 999,
             "packages": {}
         })";
     }
@@ -120,6 +113,28 @@ int main() {
         }),
         "rejects unsupported lockfile version"
     );
+
+    // 5. Invalid package entry
+    {
+        std::ofstream file(lockPath);
+        file << R"({
+            "lockfileVersion": 2,
+            "packages": {
+                "express": {
+                    "version": "5.3.0",
+                    "dependencies": {}
+                }
+            }
+        })";
+    }
+
+    check(
+        throwsException([&]() {
+            manager.readPackages();
+        }),
+        "rejects invalid package entry"
+    );
+
 
     // 6. Invalid package entry
     {

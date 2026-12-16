@@ -138,16 +138,20 @@ else if (command == "install") {
             );
 
             std::map<std::string, std::string> lockedVersions;
+            std::map<std::string, std::string> lockedIntegrities;
 
             for (const auto& package : lockedPackages) {
                 lockedVersions[package.first] =
                     package.second.version;
+
+                lockedIntegrities[package.first] =
+                    package.second.integrity;
             }
 
             std::cout << "Lockfile validated successfully.\n";
             std::cout << "Installing locked versions...\n";
 
-            if (!installer.installResolvedPackages(lockedVersions)) {
+            if (!installer.installResolvedPackages(lockedVersions, lockedIntegrities)) {
                 throw std::runtime_error(
                     "Installation of locked packages failed."
                 );
@@ -224,6 +228,23 @@ else if (command == "install") {
                     metadataCache.at(name),
                     version
                 );
+            
+            const auto& versionData =
+                metadataCache.at(name)["versions"][version];
+
+            if (!versionData.contains("dist") ||
+                !versionData["dist"].is_object() ||
+                !versionData["dist"].contains("integrity") ||
+                !versionData["dist"]["integrity"].is_string() ||
+                versionData["dist"]["integrity"].get<std::string>().empty()) {
+
+                throw std::runtime_error(
+                    "Missing SHA-512 integrity for " + name + "@" + version
+                );
+            }
+
+            lockedPackage.integrity =
+                versionData["dist"]["integrity"].get<std::string>();
 
             newLockfile[name] = lockedPackage;
         }
@@ -231,9 +252,15 @@ else if (command == "install") {
                     // 1. Download and check every package first. node_modules is
             //    not touched until all of them are ready.
             InstallTransaction transaction;
+            std::map<std::string, std::string> newIntegrities;
+
+            for (const auto& package : newLockfile) {
+                newIntegrities[package.first] =
+                    package.second.integrity;
+            }
 
             std::vector<std::string> staged =
-                installer.stagePackages(resolvedPackages, transaction);
+                installer.stagePackages(resolvedPackages, newIntegrities, transaction);
 
             // 2. Remember the project files. If anything below fails, they are
             //    put back, and then the transaction removes the new packages.
