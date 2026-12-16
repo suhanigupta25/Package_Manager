@@ -9,28 +9,47 @@
 #define SAFEPKG_VERSION "0.1.0"
 #endif
 
+
 void printHelp() {
     std::cout
-        << "SafePkg - A C++ Package Manager\n\n"
-        << "Usage:\n"
+        << "SafePkg v" << SAFEPKG_VERSION << "\n"
+        << "A lightweight package manager written in C++17\n\n"
+
+        << "USAGE\n"
         << "  safepkg <command> [arguments]\n\n"
-        << "Commands:\n"
-        << "  init                  Initialize a new project\n"
-        << "  install [packages]    Install project dependencies\n"
-        << "  uninstall <package>   Uninstall a package\n"
-        << "  list                  List installed packages\n"
-        << "  audit                 Check installed packages for vulnerabilities\n\n"
-        << "Options:\n"
-        << "  -h, --help            Display this help message\n"
-        << "  -v, --version         Display version information\n\n"
-        << "Examples:\n"
-        << "  safepkg init\n"
+
+        << "COMMANDS\n"
+        << "  init                    Initialize a project manifest\n"
+        << "  install [package]       Install a package or project dependencies\n"
+        << "  uninstall <package>     Uninstall a package\n"
+        << "  list                    List installed packages\n"
+        << "  audit                   Check installed packages for vulnerabilities\n\n"
+
+        << "INSTALL EXAMPLES\n"
         << "  safepkg install express\n"
-        << "  safepkg install\n"
-        << "  safepkg uninstall express\n"
+        << "  safepkg install express@^5.0.0\n"
+        << "  safepkg install\n\n"
+
+        << "OTHER EXAMPLES\n"
+        << "  safepkg init\n"
         << "  safepkg list\n"
-        << "  safepkg audit\n";
+        << "  safepkg audit\n"
+        << "  safepkg uninstall express\n\n"
+
+        << "OPTIONS\n"
+        << "  -h, --help              Show this help message\n"
+        << "  -v, --version           Show version information\n\n"
+
+        << "NOTES\n"
+        << "  - Run commands from your project directory.\n"
+        << "  - 'install' without arguments uses the project lockfile\n"
+        << "    when one is available.\n"
+        << "  - SafePkg uses a flat node_modules layout.\n\n"
+
+        << "For more information, visit:\n"
+        << "  https://github.com/suhanigupta25/Package_Manager\n";
 }
+
 
 int main(int argc, char* argv[]) {
     ParsedCommand parsedCommand = CommandParser::parse(argc, argv);
