@@ -37,6 +37,11 @@ find_package(LibArchive REQUIRED)
 
 add_executable(safepkg
     src/main.cpp
+    src/commands/InitCommand.cpp
+    src/commands/ListCommand.cpp
+    src/commands/AuditCommand.cpp
+    src/commands/InstallCommand.cpp
+    src/commands/UninstallCommand.cpp
     src/cli/CommandParser.cpp
     src/installer/PackageInstaller.cpp
     src/installer/InstallTransaction.cpp
